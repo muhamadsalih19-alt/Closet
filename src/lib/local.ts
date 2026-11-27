@@ -106,3 +106,24 @@ export function localOutfits(items: Item[], wears: WearLog[], occasion: string, 
   }
   return out;
 }
+
+/** Offline ranking of replacements for one piece: closest formality, colours that sit well with the rest, fresher picks first. */
+export function localRankSwaps(items: Item[], wears: WearLog[], keepIds: string[], candidateIds: string[]): string[] {
+  const stats = wearStats(wears);
+  const kept = keepIds.map((id) => items.find((i) => i.id === id)).filter((i): i is Item => !!i);
+  const avgFormality = kept.length ? kept.reduce((s, i) => s + i.formality, 0) / kept.length : 2;
+  const accent = kept.find((c) => c.colors.length && !c.colors.every(isNeutral));
+  const score = (i: Item) => {
+    let s = -Math.abs(i.formality - avgFormality) * 2;
+    if (i.colors.every(isNeutral)) s += 1;
+    else if (accent) s += i.colors.some((c) => accent.colors.includes(c)) ? 0.5 : -2;
+    if (!stats[i.id]) s += 0.5;
+    if (i.favorite) s += 0.5;
+    return s;
+  };
+  return candidateIds
+    .map((id) => items.find((i) => i.id === id))
+    .filter((i): i is Item => !!i)
+    .sort((a, b) => score(b) - score(a))
+    .map((i) => i.id);
+}

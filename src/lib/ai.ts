@@ -234,6 +234,40 @@ Suggest ${r.count ?? 3} different complete outfits, best first.${anchor}${avoid}
   };
 }
 
+// ---------- Swap one piece in an outfit ----------
+
+const SwapSchema = z.object({
+  ranked: z.array(z.object({ item_id: z.string(), why: z.string().describe('For the top 3 only: one short plain reason it works with the rest of the outfit. Empty for the others.') })),
+});
+
+/** Ranks every candidate replacement for one piece, best match first. */
+export async function rankSwaps(
+  ctx: AiCtx,
+  r: { items: Item[]; wears: WearLog[]; profile: StyleProfile; keepIds: string[]; removeId: string; candidateIds: string[]; occasion: string; weather?: string; laundry?: string },
+): Promise<{ id: string; why: string }[]> {
+  const name = (id: string) => r.items.find((i) => i.id === id)?.name ?? id;
+  const content = `They are tweaking an outfit and want to replace one piece.
+Occasion: ${occasionForAi(r.occasion)}
+${r.weather ? `Weather: ${r.weather}\n` : ''}${r.laundry ? `Laundry: ${r.laundry}\n` : ''}Keeping: ${r.keepIds.map((id) => `${id} (${name(id)})`).join(', ') || 'nothing else'}
+Replacing: ${r.removeId} (${name(r.removeId)}) — they did not like it, so do not rank pieces that are nearly the same higher just for being similar.
+
+Candidates (rank ALL of these, best fit with the kept pieces first, worst last): ${r.candidateIds.join(', ')}
+
+Style profile:
+${profileBrief(r.profile)}
+
+Closet:
+${closetCatalogue(r.items, r.wears)}`;
+  const out = await ask(ctx, STYLIST, [{ role: 'user', content }], SwapSchema, 'low', 6000);
+  const valid = new Set(r.candidateIds);
+  const seen = new Set<string>();
+  const ranked: { id: string; why: string }[] = [];
+  for (const x of out.ranked) if (valid.has(x.item_id) && !seen.has(x.item_id)) { seen.add(x.item_id); ranked.push({ id: x.item_id, why: x.why }); }
+  // anything the model skipped goes at the end, so nothing disappears
+  for (const id of r.candidateIds) if (!seen.has(id)) ranked.push({ id, why: '' });
+  return ranked;
+}
+
 // ---------- Week planner ----------
 
 const WeekSchema = z.object({

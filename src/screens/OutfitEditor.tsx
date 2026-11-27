@@ -5,6 +5,7 @@ import { logWear, saveOutfit, setPlan } from '../lib/actions';
 import { dayKey, uid } from '../lib/storage';
 import { CATEGORIES, CATEGORY_LABEL, OCCASION_ORDER, occasionLabel } from '../lib/types';
 import { Chip, ItemTile, OutfitBoard, Sheet, useShareOutfit } from '../components/ui';
+import SwapPanel from '../components/SwapPanel';
 
 export default function OutfitEditor({ id, itemIds, name, occasion }: { id?: string; itemIds?: string[]; name?: string; occasion?: string }) {
   const { data, update, toast } = useStore();
@@ -16,6 +17,8 @@ export default function OutfitEditor({ id, itemIds, name, occasion }: { id?: str
   const [occ, setOcc] = useState(existing?.occasion ?? occasion ?? 'Everyday');
   const [cat, setCat] = useState<string>('top');
   const [planDate, setPlanDate] = useState('');
+  const [swapping, setSwapping] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(!(existing?.itemIds ?? itemIds ?? []).length);
   const owned = data.items.filter((i) => i.status === 'owned');
   const toggle = (iid: string) => setSel((s) => (s.includes(iid) ? s.filter((x) => x !== iid) : [...s, iid]));
 
@@ -29,8 +32,19 @@ export default function OutfitEditor({ id, itemIds, name, occasion }: { id?: str
   return (
     <Sheet title={existing ? 'Edit outfit' : 'New outfit'} onClose={close}>
       <div className="stack">
-        <OutfitBoard itemIds={sel} onItem={toggle} />
+        <OutfitBoard itemIds={sel} onItem={(iid) => setSwapping(iid === swapping ? null : iid)} />
         {sel.length === 0 && <p className="muted center small">Tap pieces below to build the look.</p>}
+        {sel.length > 0 && !swapping && <p className="muted center small">Don’t like a piece? Tap it to see the best swaps.</p>}
+        {swapping && (
+          <SwapPanel
+            removeId={swapping}
+            keepIds={sel.filter((x) => x !== swapping)}
+            occasion={occ}
+            onSwap={(newId) => { setSel((s) => s.map((x) => (x === swapping ? newId : x))); setSwapping(null); toast('Swapped'); }}
+            onRemove={() => { setSel((s) => s.filter((x) => x !== swapping)); setSwapping(null); }}
+            onCancel={() => setSwapping(null)}
+          />
+        )}
         <label className="field">
           <span>Name</span>
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Friday office fit" />
@@ -42,6 +56,10 @@ export default function OutfitEditor({ id, itemIds, name, occasion }: { id?: str
           </select>
         </label>
 
+        {!showAll ? (
+          <button className="link small" onClick={() => setShowAll(true)}>+ Add another piece from your closet</button>
+        ) : (
+        <>
         <div className="chips scroll">
           {CATEGORIES.filter((c) => owned.some((i) => i.category === c)).map((c) => (
             <Chip key={c} on={cat === c} onClick={() => setCat(c)}>{CATEGORY_LABEL[c]}</Chip>
@@ -50,6 +68,8 @@ export default function OutfitEditor({ id, itemIds, name, occasion }: { id?: str
         <div className="grid small">
           {owned.filter((i) => i.category === cat).map((i) => <ItemTile key={i.id} item={i} selected={sel.includes(i.id)} onClick={() => toggle(i.id)} />)}
         </div>
+        </>
+        )}
 
         <button className="btn primary big" disabled={!sel.length} onClick={() => { update((d) => logWear(d, sel, dayKey(), occ, existing?.id ?? null)); toast('Added to today’s outfits'); }}>
           Wear this today

@@ -292,3 +292,8 @@ ul.clean { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .laundry-line { align-self: flex-start; font-size: 13px; color: var(--muted); background: var(--surface-2); padding: 6px 12px; border-radius: 99px; }
 
 .cal-count { position: absolute; bottom: 3px; right: 3px; font-size: 10px; font-weight: 700; background: var(--accent); color: var(--accent-ink); border-radius: 99px; min-width: 16px; height: 16px; display: grid; place-items: center; padding: 0 4px; }
+
+.swap { border-color: var(--brand); }
+.swap-pick { border-color: var(--brand); background: var(--brand-soft); }
+.block { display: block; }
+.faded .tile { opacity: 0.7; }
