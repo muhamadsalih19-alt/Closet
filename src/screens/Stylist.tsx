@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useDayWeather, useLaundry } from '../state';
 import { useNav } from '../nav';
-import { chat, glowUp, outfitFinder, packTrip, friendlyError, type FinderResult, type GlowResult, type PackResult } from '../lib/ai';
+import { chat, glowUp, outfitFinder, packTrip, whatToBuy, friendlyError, type BuyResult, type FinderResult, type GlowResult, type PackResult } from '../lib/ai';
 import { fileToDataUrl } from '../lib/images';
 import { fetchWeather, searchPlaces, weatherBrief } from '../lib/weather';
 import { saveOutfit } from '../lib/actions';
@@ -9,9 +9,9 @@ import { dayKey, uid } from '../lib/storage';
 import { forget, remember } from '../lib/memory';
 import { OCCASION_ORDER, occasionLabel, type ChatMsg } from '../lib/types';
 import SongForFit from '../components/SongForFit';
-import { ErrorNote, ItemPhoto, OutfitBoard, PhotoButton, Sheet, Spinner, shopUrl } from '../components/ui';
+import { Chip, ErrorNote, ItemPhoto, OutfitBoard, PhotoButton, Sheet, Spinner, shopUrl } from '../components/ui';
 
-type Tool = 'glow' | 'finder' | 'pack' | 'song' | null;
+type Tool = 'glow' | 'finder' | 'pack' | 'song' | 'buy' | null;
 
 export default function Stylist() {
   const [tool, setTool] = useState<Tool>(null);
@@ -40,6 +40,10 @@ export default function Stylist() {
           <span className="tool-icon" aria-hidden>🧳</span>
           <span className="tool-text"><strong>Pack for a trip</strong><span className="muted small">A capsule and a day-by-day plan</span></span>
         </button>
+        <button className="tool" onClick={() => setTool('buy')}>
+          <span className="tool-icon" aria-hidden>🛍️</span>
+          <span className="tool-text"><strong>What to buy next</strong><span className="muted small">Pieces that work with what you own</span></span>
+        </button>
         <button className="tool" onClick={() => setTool('song')}>
           <span className="tool-icon" aria-hidden>🎵</span>
           <span className="tool-text"><strong>Song for my fit</strong><span className="muted small">Music and captions for your Instagram post</span></span>
@@ -51,6 +55,7 @@ export default function Stylist() {
       {tool === 'finder' && <Finder onClose={() => setTool(null)} />}
       {tool === 'pack' && <Pack onClose={() => setTool(null)} />}
       {tool === 'song' && <SongForFit onClose={() => setTool(null)} />}
+      {tool === 'buy' && <BuyNext onClose={() => setTool(null)} />}
     </div>
   );
 }
@@ -416,5 +421,77 @@ function ListCard({ title, items }: { title: string; items: string[] }) {
       <h3>{title}</h3>
       <ul className="clean">{items.map((x, i) => <li key={i}>{x}</li>)}</ul>
     </div>
+  );
+}
+
+const BUY_FOCUS = ['Anything', 'Work', 'Family outings', 'Outdoors', 'Gym', 'Cooler days', 'Hot days', 'Shoes', 'Accessories'];
+
+function BuyNext({ onClose }: { onClose: () => void }) {
+  const { data, update, ai, toast } = useStore();
+  const { open } = useNav();
+  const wx = useDayWeather(dayKey());
+  const [focus, setFocus] = useState('Anything');
+  const [budget, setBudget] = useState('');
+  const [added, setAdded] = useState<Record<string, boolean>>({});
+  const t = useTask<BuyResult>();
+  const run = (more: boolean) =>
+    t.run(() => whatToBuy(ai, { items: data.items, wears: data.wears, profile: data.profile, focus: focus === 'Anything' ? '' : focus, budget, weather: wx.forAi, avoid: more && t.result ? t.result.suggestions.map((s) => s.piece) : undefined }));
+  const addToWishlist = (s: BuyResult['suggestions'][number]) => {
+    update((d) => ({
+      ...d,
+      items: [{
+        id: uid(), name: s.piece, category: s.category, subcategory: '', colors: [], pattern: '', material: '', seasons: [], formality: 2, styleTags: [], brand: '', price: null,
+        notes: `${s.style} — search: ${s.search_query}`, favorite: false, inLaundry: false, status: 'wishlist', hasPhoto: false, createdAt: Date.now(),
+      }, ...d.items],
+    }));
+    setAdded((a) => ({ ...a, [s.piece]: true }));
+    toast('Added to your wishlist');
+  };
+  return (
+    <Sheet title="What to buy next" onClose={onClose}>
+      <div className="stack">
+        <p className="muted">Ideas for pieces that fill gaps in your closet and go with lots of what you already own.</p>
+        <div className="field">
+          <span>Shopping for</span>
+          <div className="chips">{BUY_FOCUS.map((f) => <Chip key={f} on={focus === f} onClick={() => setFocus(f)}>{f}</Chip>)}</div>
+        </div>
+        <label className="field">
+          <span>Budget (optional)</span>
+          <input value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. under 200 AED each" />
+        </label>
+        <button className="btn primary big" disabled={t.busy} onClick={() => run(false)}>🛍️ Suggest pieces</button>
+        {t.busy && <Spinner label="Looking for gaps in your closet…" />}
+        <ErrorNote msg={t.err} />
+        {t.result && (
+          <div className="stack">
+            <p className="lead">{t.result.summary}</p>
+            {t.result.suggestions.map((s, i) => (
+              <div key={i} className="card stack-sm">
+                <div className="row between">
+                  <h3>{s.piece}</h3>
+                  {s.new_outfits > 0 && <span className="pill good">+{s.new_outfits} outfits</span>}
+                </div>
+                <p className="small"><strong>Look for:</strong> {s.style}</p>
+                <p className="small muted">{s.why}</p>
+                {s.pairs_with.length > 0 && (
+                  <div className="mini-row">
+                    <span className="muted small">Goes with:</span>
+                    {s.pairs_with.map((id) => {
+                      const it = data.items.find((x) => x.id === id);
+                      return it ? <button key={id} onClick={() => open({ kind: 'item', id })} aria-label={it.name}><ItemPhoto item={it} size="sm" /></button> : null;
+                    })}
+                  </div>
+                )}
+                <div className="row wrap">
+                  <a className="btn small" href={shopUrl(s.search_query)} target="_blank" rel="noreferrer">Shop ↗</a>
+                  <button className="btn small" disabled={added[s.piece]} onClick={() => addToWishlist(s)}>{added[s.piece] ? 'On your wishlist ✓' : '+ Wishlist'}</button>
+                </div>
+              </div>
+            ))}
+            <button className="btn" disabled={t.busy} onClick={() => run(true)}>Different ideas</button>
+          </div>
+        )}
+      </div>
+    </Sheet>
   );
 }

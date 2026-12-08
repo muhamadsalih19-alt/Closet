@@ -9,6 +9,7 @@ import { addDays, dayKey, parseDay } from '../lib/storage';
 import { logWear, removeWear, setPlan, wearsOn } from '../lib/actions';
 import { OCCASION_ORDER, occasionLabel } from '../lib/types';
 import { Chip, Empty, ErrorNote, ItemPhoto, OutfitBoard, Sheet, Spinner, useShareOutfit } from '../components/ui';
+import WornActions from '../components/WornActions';
 
 type View = 'saved' | 'planner' | 'history';
 
@@ -182,7 +183,8 @@ function DaySheet({ date, onClose }: { date: string; onClose: () => void }) {
           <div key={w.id} className="card">
             <h3>{dayWears.length > 1 ? `Worn · outfit ${i + 1}` : 'Worn'}{w.occasion ? ` · ${occasionLabel(w.occasion)}` : ''}</h3>
             <OutfitBoard itemIds={w.itemIds} onItem={(id) => open({ kind: 'item', id })} />
-            <button className="btn small" onClick={() => update((d) => removeWear(d, w.id))}>Remove this outfit</button>
+            <WornActions wear={w} />
+            <button className="btn small danger" onClick={() => update((d) => removeWear(d, w.id))}>Remove this outfit</button>
           </div>
         ))}
         {plan && (
@@ -313,6 +315,7 @@ function History() {
             {w.occasion && <span className="pill">{occasionLabel(w.occasion)}</span>}
           </div>
           <OutfitBoard itemIds={w.itemIds} onItem={(id) => open({ kind: 'item', id })} />
+          <WornActions wear={w} />
         </article>
       ))}
     </>

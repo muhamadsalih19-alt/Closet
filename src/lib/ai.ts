@@ -415,6 +415,43 @@ ${r.profile.name ? `Name: ${r.profile.name}\n` : ''}${r.avoid?.length ? `Already
   return ask(ctx, system, [{ role: 'user', content }], SongSchema, 'medium', 4000);
 }
 
+// ---------- What to buy next ----------
+
+const BuySchema = z.object({
+  summary: z.string().describe('One or two plain sentences on what their closet is missing most'),
+  suggestions: z.array(
+    z.object({
+      piece: z.string().describe('What to buy, plainly, e.g. "Dark green overshirt"'),
+      category: z.enum(CATEGORIES),
+      style: z.string().describe('What it should look like in everyday words: colour, fit, fabric, details to look for'),
+      why: z.string().describe('Why it is worth buying for them, in one or two short sentences'),
+      pairs_with: z.array(z.string()).describe('Ids of 2-4 pieces they own that it goes with'),
+      new_outfits: z.number().int().describe('Roughly how many new outfits it unlocks with what they own'),
+      search_query: z.string().describe('A good shopping search for it'),
+    }),
+  ),
+});
+export type BuyResult = z.infer<typeof BuySchema>;
+
+export async function whatToBuy(
+  ctx: AiCtx,
+  r: { items: Item[]; wears: WearLog[]; profile: StyleProfile; focus: string; budget: string; weather?: string; avoid?: string[] },
+) {
+  const wishlist = r.items.filter((i) => i.status === 'wishlist').map((i) => i.name);
+  const content = `Suggest 6 pieces they should buy next, best first. Pick things that fill real gaps and work with lots of what they already own; never suggest something they basically already have.
+Focus: ${r.focus.trim() || 'anything that would help most'}
+Budget: ${r.budget.trim() || 'not given — suggest sensible everyday prices'}
+${r.weather ? `Their climate today: ${r.weather}\n` : ''}${wishlist.length ? `Already on their wishlist (do not repeat): ${wishlist.join(', ')}\n` : ''}${r.avoid?.length ? `Already suggested, give different ideas: ${r.avoid.join(', ')}\n` : ''}
+Style profile:
+${profileBrief(r.profile)}
+
+Closet:
+${closetCatalogue(r.items, r.wears) || '(empty so far — suggest versatile basics)'}`;
+  const out = await ask(ctx, STYLIST, [{ role: 'user', content }], BuySchema, 'medium');
+  const valid = new Set(r.items.filter((i) => i.status === 'owned').map((i) => i.id));
+  return { ...out, suggestions: out.suggestions.map((s) => ({ ...s, pairs_with: s.pairs_with.filter((id) => valid.has(id)) })) };
+}
+
 // ---------- Packing ----------
 
 const PackSchema = z.object({

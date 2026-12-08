@@ -25,6 +25,10 @@ data stay on your phone.
 - **Style this piece:** complete looks built around any item.
 - **Outfits and planner:** saved looks, an outfit builder, a monthly calendar of what you wore and what's planned,
   and **Plan my week**, which plans seven days around the forecast as it feels to you.
+- **What to buy next:** pick a focus (work, family outings, cooler days, shoes...) and an optional budget; get 6
+  pieces that fill gaps, what to look for, how many new outfits each unlocks, which of your pieces they go with, a
+  shop link and "+ Wishlist".
+- **Save worn outfits:** every worn outfit (Today, Worn history, planner) has Save outfit, Wear again today and Tweak.
 - **Stylist chat:** ask anything and attach photos. Answers show your actual pieces and full outfits.
 - **Glow Up:** upload an outfit photo to get a score, what works, fixes, swaps from your closet and finishing
   touches.

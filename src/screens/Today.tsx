@@ -12,6 +12,7 @@ import { OCCASION_INFO, OCCASION_ORDER, type Suggestion } from '../lib/types';
 import { Empty, ErrorNote, OutfitBoard, Spinner } from '../components/ui';
 import SuggestionCard from '../components/SuggestionCard';
 import SongForFit from '../components/SongForFit';
+import WornActions from '../components/WornActions';
 
 const CACHE = 'drape-today';
 
@@ -124,6 +125,7 @@ export default function Today() {
             </span>
           </div>
           <OutfitBoard itemIds={w.itemIds} onItem={(id) => open({ kind: 'item', id })} />
+          <WornActions wear={w} />
           {ai.apiKey && <button className="btn small" onClick={() => setSongFor(w.itemIds)}>🎵 Song for this fit (Instagram)</button>}
         </section>
       ))}
