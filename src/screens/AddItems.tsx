@@ -124,9 +124,13 @@ export default function AddItems({ status }: { status: ItemStatus }) {
               <button className="icon-btn" aria-label="Remove" onClick={() => setDrafts((ds) => ds.filter((x) => x.item.id !== d.item.id))}>✕</button>
             </div>
             {d.photo && d.state !== 'reading' && (
-              <div className="row wrap">
-                <PhotoButton className="btn small" label={d.back ? '↻ Change back photo' : '＋ Back photo (for prints on the back)'} onFiles={([f]) => addBack(d, f)} />
-                {d.back && <button className="link small" onClick={() => patch(d.item.id, { back: null })}>Remove back</button>}
+              <div className="photo-row">
+                <span className="small muted">{d.back ? 'Back photo:' : 'Print on the back? Add a back photo:'}</span>
+                <div className="row wrap">
+                  <PhotoButton className="btn small" camera label="📷 Camera" onFiles={([f]) => addBack(d, f)} />
+                  <PhotoButton className="btn small" label="🖼️ Gallery" onFiles={([f]) => addBack(d, f)} />
+                  {d.back && <button className="link small" onClick={() => patch(d.item.id, { back: null })}>Remove back</button>}
+                </div>
               </div>
             )}
             {d.item.design && (d.state === 'ready' || d.state === 'error') && <div className="muted small">🎨 {d.item.design}</div>}

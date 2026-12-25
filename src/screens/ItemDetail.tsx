@@ -23,6 +23,12 @@ export default function ItemDetail({ id }: { id: string }) {
   const set = (p: Partial<Item>) => update((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, ...p } : i)) }));
   const cpw = item.price != null && stats?.count ? item.price / stats.count : null;
 
+  const changeFront = async ([f]: File[]) => {
+    await setImage(id, await fileToDataUrl(f));
+    set({ hasPhoto: true });
+    setSide('front');
+  };
+
   const addBack = async ([f]: File[]) => {
     const back = await fileToDataUrl(f);
     await setImage(id + ':back', back);
@@ -62,10 +68,22 @@ export default function ItemDetail({ id }: { id: string }) {
             <button role="tab" aria-selected={side === 'back'} className={side === 'back' ? 'on' : ''} onClick={() => setSide('back')}>Back</button>
           </div>
         )}
-        <div className="row wrap center">
-          <PhotoButton className="btn small" label="Change front photo" onFiles={async ([f]) => { await setImage(id, await fileToDataUrl(f)); set({ hasPhoto: true }); setSide('front'); }} />
-          <PhotoButton className="btn small" label={item.hasBack ? 'Change back photo' : '＋ Back photo'} onFiles={addBack} />
-          {item.hasBack && <button className="link small" onClick={async () => { await setImage(id + ':back', null); set({ hasBack: false }); setSide('front'); }}>Remove back</button>}
+        <div className="photo-controls">
+          <div className="photo-row">
+            <span className="small muted">{item.hasPhoto ? 'Change front photo' : 'Add a photo'}</span>
+            <div className="row wrap">
+              <PhotoButton className="btn small" camera label="📷 Camera" onFiles={changeFront} />
+              <PhotoButton className="btn small" label="🖼️ Gallery" onFiles={changeFront} />
+            </div>
+          </div>
+          <div className="photo-row">
+            <span className="small muted">{item.hasBack ? 'Change back photo' : 'Add a back photo'}</span>
+            <div className="row wrap">
+              <PhotoButton className="btn small" camera label="📷 Camera" onFiles={addBack} />
+              <PhotoButton className="btn small" label="🖼️ Gallery" onFiles={addBack} />
+              {item.hasBack && <button className="link small" onClick={async () => { await setImage(id + ':back', null); set({ hasBack: false }); setSide('front'); }}>Remove back</button>}
+            </div>
+          </div>
         </div>
         {reading && <p className="muted small center">Reading the back design…</p>}
         <div className="row wrap center">
