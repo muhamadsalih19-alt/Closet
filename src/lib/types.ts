@@ -71,6 +71,10 @@ export interface Item {
   createdAt: number;
   /** The owner's own tip for the stylist, e.g. "can be worn open over a tee like a light jacket". */
   stylingNote?: string;
+  /** A second photo of the back is stored under `${id}:back`. */
+  hasBack?: boolean;
+  /** Prints or graphics, e.g. "Front: small chest logo. Back: large city print". */
+  design?: string;
 }
 
 export interface Outfit {

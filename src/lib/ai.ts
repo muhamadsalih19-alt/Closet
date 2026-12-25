@@ -105,6 +105,7 @@ export function closetCatalogue(items: Item[], wears: WearLog[]): string {
         s ? `worn ${s.count}x, last ${s.last}` : 'never worn',
         i.favorite ? 'FAVOURITE' : '',
         i.inLaundry ? 'IN LAUNDRY (unavailable)' : '',
+        i.design?.trim() ? `design: ${i.design.trim()}` : '',
         i.stylingNote?.trim() ? `their styling note: ${i.stylingNote.trim()}` : '',
       ].filter(Boolean);
       return '- ' + bits.join(' | ');
@@ -138,6 +139,7 @@ Rules:
 - Never pick items marked IN LAUNDRY. If they tell you how often they do laundry, plan around it so outfits are not repeated too much.
 - Dress for the occasion. Match formality across pieces unless the contrast is deliberate.
 - Dress for how the weather feels to THEM, as described with the weather below, not for general temperature rules: they may be used to heat, so 27°C can be cool for them. When no weather is given, every piece is available. Never rule out jackets, long sleeves or trousers just because a number looks warm.
+- Some pieces have prints on the front and/or back (see design). Consider both sides: a big back print shows when nothing covers it, so mention it in the tip when it matters, and avoid hiding a favourite back print under a jacket unless the weather or occasion calls for it.
 - Follow their notes. Their standing notes come with their profile, and some pieces carry a styling note (for example a short-sleeve shirt that can be worn open over a t-shirt like a light jacket). Use pieces that way when it suits the outfit, and say so in the styling tip.
 - Respect their style profile and taste feedback. Prefer pieces they have not worn recently, and bring out neglected pieces when they fit.
 - Be specific and confident, like a friend with great taste. No markdown, no emoji.
@@ -156,15 +158,19 @@ const TagSchema = z.object({
   formality: z.number().int().describe('1 very casual, 2 casual, 3 smart casual, 4 business/dressy, 5 formal'),
   style_tags: z.array(z.string()).describe('2-4 style words, e.g. minimalist, streetwear, preppy, boho'),
   brand: z.string().describe('Brand if a label or logo is clearly visible, else empty'),
+  design: z.string().describe('Prints or graphics in plain words, saying which side, e.g. "Front: small chest logo. Back: large city skyline print". Empty if plain.'),
   is_clothing: z.boolean(),
 });
 export type TagResult = z.infer<typeof TagSchema>;
 
-export async function tagItem(ctx: AiCtx, photo: string): Promise<TagResult> {
+export async function tagItem(ctx: AiCtx, photo: string, back?: string): Promise<TagResult> {
+  const content: Anthropic.Beta.BetaContentBlockParam[] = back
+    ? [{ type: 'text', text: 'Front:' }, imageBlock(photo), { type: 'text', text: 'Back of the same piece:' }, imageBlock(back), { type: 'text', text: 'Tag this piece. Describe the designs on both sides.' }]
+    : [imageBlock(photo), { type: 'text', text: 'Tag this piece.' }];
   return ask(
     ctx,
     'You catalogue clothing for a digital closet app. Describe the single main garment, shoe or accessory in the photo. If several pieces are visible, describe the most prominent one. If there is no clothing, set is_clothing to false.',
-    [{ role: 'user', content: [imageBlock(photo), { type: 'text', text: 'Tag this piece.' }] }],
+    [{ role: 'user', content }],
     TagSchema,
     'low',
     2000,

@@ -68,6 +68,10 @@ export default function ItemForm({ item, onChange }: { item: Item; onChange: (pa
         </label>
       </div>
       <label className="field">
+        <span>Prints / design</span>
+        <input value={item.design ?? ''} onChange={(e) => onChange({ design: e.target.value })} placeholder="e.g. Front: small logo. Back: big graphic print" />
+      </label>
+      <label className="field">
         <span>Tips for your stylist</span>
         <input value={item.stylingNote ?? ''} onChange={(e) => onChange({ stylingNote: e.target.value })} placeholder="e.g. can be worn open over a t-shirt" />
       </label>

@@ -11,6 +11,7 @@ import ItemForm from '../components/ItemForm';
 interface Draft {
   item: Item;
   photo: string | null;
+  back: string | null;
   state: 'reading' | 'tagging' | 'ready' | 'error';
   error: string;
 }
@@ -30,8 +31,29 @@ export default function AddItems({ status }: { status: ItemStatus }) {
   const patch = (id: string, p: Partial<Draft>) => setDrafts((ds) => ds.map((d) => (d.item.id === id ? { ...d, ...p } : d)));
   const patchItem = (id: string, p: Partial<Item>) => setDrafts((ds) => ds.map((d) => (d.item.id === id ? { ...d, item: { ...d.item, ...p } } : d)));
 
+  /** Asks the AI to tag a piece from its front (and back, if there is one). */
+  const tag = async (id: string, photo: string, back?: string | null) => {
+    patch(id, { state: 'tagging', error: '' });
+    try {
+      const t = await tagItem(ai, photo, back ?? undefined);
+      patchItem(id, {
+        name: t.name, category: t.category, subcategory: t.subcategory, colors: t.colors, pattern: t.pattern, material: t.material,
+        seasons: t.seasons, formality: Math.min(5, Math.max(1, t.formality)), styleTags: t.style_tags, brand: t.brand, design: t.design,
+      });
+      patch(id, { state: 'ready', error: t.is_clothing ? '' : 'This doesn’t look like clothing — check the details.' });
+    } catch (e) {
+      patch(id, { state: 'error', error: friendlyError(e) + ' You can fill in the details yourself.' });
+    }
+  };
+
+  const addBack = async (d: Draft, file: File) => {
+    const back = await fileToDataUrl(file);
+    patch(d.item.id, { back });
+    if (ai.apiKey && d.photo) await tag(d.item.id, d.photo, back);
+  };
+
   const addFiles = async (files: File[]) => {
-    const fresh: Draft[] = files.map(() => ({ item: { ...blankItem(status), name: 'New piece' }, photo: null, state: 'reading', error: '' }));
+    const fresh: Draft[] = files.map(() => ({ item: { ...blankItem(status), name: 'New piece' }, photo: null, back: null, state: 'reading', error: '' }));
     setDrafts((ds) => [...ds, ...fresh]);
     // Two at a time keeps the phone responsive and stays well inside rate limits.
     let next = 0;
@@ -42,14 +64,7 @@ export default function AddItems({ status }: { status: ItemStatus }) {
         try {
           const photo = await fileToDataUrl(files[n]);
           patch(id, { photo, state: ai.apiKey ? 'tagging' : 'ready' });
-          if (ai.apiKey) {
-            const t = await tagItem(ai, photo);
-            patchItem(id, {
-              name: t.name, category: t.category, subcategory: t.subcategory, colors: t.colors, pattern: t.pattern, material: t.material,
-              seasons: t.seasons, formality: Math.min(5, Math.max(1, t.formality)), styleTags: t.style_tags, brand: t.brand,
-            });
-            patch(id, { state: 'ready', error: t.is_clothing ? '' : 'This doesn’t look like clothing — check the details.' });
-          }
+          if (ai.apiKey) await tag(id, photo);
         } catch (e) {
           patch(id, { state: 'error', error: friendlyError(e) + ' You can fill in the details yourself.' });
         }
@@ -61,8 +76,11 @@ export default function AddItems({ status }: { status: ItemStatus }) {
   const busy = drafts.some((d) => d.state === 'reading' || d.state === 'tagging');
 
   const saveAll = async () => {
-    for (const d of drafts) if (d.photo) await setImage(d.item.id, d.photo);
-    const items = drafts.map((d) => ({ ...d.item, hasPhoto: !!d.photo, name: d.item.name.trim() || 'Untitled piece' }));
+    for (const d of drafts) {
+      if (d.photo) await setImage(d.item.id, d.photo);
+      if (d.back) await setImage(d.item.id + ':back', d.back);
+    }
+    const items = drafts.map((d) => ({ ...d.item, hasPhoto: !!d.photo, hasBack: !!d.back, name: d.item.name.trim() || 'Untitled piece' }));
     update((data) => ({ ...data, items: [...items, ...data.items] }));
     toast(`${items.length} ${items.length === 1 ? 'piece' : 'pieces'} added`);
     close();
@@ -73,7 +91,7 @@ export default function AddItems({ status }: { status: ItemStatus }) {
       <div className="stack">
         {!drafts.length && (
           <p className="muted">
-            Best results: one piece per photo, laid flat or on a hanger, plain background, good light.
+            Best results: one piece per photo, laid flat or on a hanger, plain background, good light. Design on the back too? Add the front first, then tap “+ Back photo”.
             {ai.apiKey ? ' Your stylist will name and tag each piece.' : ' Add a Claude API key in Settings and pieces get tagged automatically.'}
           </p>
         )}
@@ -82,7 +100,7 @@ export default function AddItems({ status }: { status: ItemStatus }) {
           <PhotoButton className="btn grow" label="🖼️ Choose photos" multiple onFiles={addFiles} />
         </div>
         {status === 'wishlist' && (
-          <button className="btn" onClick={() => setDrafts((ds) => [...ds, { item: { ...blankItem('wishlist'), name: '' }, photo: null, state: 'ready', error: '' }])}>
+          <button className="btn" onClick={() => setDrafts((ds) => [...ds, { item: { ...blankItem('wishlist'), name: '' }, photo: null, back: null, state: 'ready', error: '' }])}>
             + Add without a photo
           </button>
         )}
@@ -90,7 +108,8 @@ export default function AddItems({ status }: { status: ItemStatus }) {
         {drafts.map((d) => (
           <div key={d.item.id} className="card draft">
             <div className="row">
-              <div className="photo sm">{d.photo ? <img src={d.photo} alt="" /> : <span>📷</span>}</div>
+              <div className="photo sm">{d.photo ? <img src={d.photo} alt="Front" /> : <span>📷</span>}</div>
+              {d.back && <div className="photo sm"><img src={d.back} alt="Back" /></div>}
               <div className="grow">
                 {d.state === 'reading' && <Spinner label="Reading photo…" />}
                 {d.state === 'tagging' && <Spinner label="Tagging…" />}
@@ -104,6 +123,13 @@ export default function AddItems({ status }: { status: ItemStatus }) {
               <button className="link small" onClick={() => setOpenId(openId === d.item.id ? null : d.item.id)}>{openId === d.item.id ? 'Done' : 'Edit'}</button>
               <button className="icon-btn" aria-label="Remove" onClick={() => setDrafts((ds) => ds.filter((x) => x.item.id !== d.item.id))}>✕</button>
             </div>
+            {d.photo && d.state !== 'reading' && (
+              <div className="row wrap">
+                <PhotoButton className="btn small" label={d.back ? '↻ Change back photo' : '＋ Back photo (for prints on the back)'} onFiles={([f]) => addBack(d, f)} />
+                {d.back && <button className="link small" onClick={() => patch(d.item.id, { back: null })}>Remove back</button>}
+              </div>
+            )}
+            {d.item.design && (d.state === 'ready' || d.state === 'error') && <div className="muted small">🎨 {d.item.design}</div>}
             {d.error && <div className="note bad small">{d.error}</div>}
             {openId === d.item.id && <ItemForm item={d.item} onChange={(p) => patchItem(d.item.id, p)} />}
           </div>

@@ -297,3 +297,6 @@ ul.clean { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .swap-pick { border-color: var(--brand); background: var(--brand-soft); }
 .block { display: block; }
 .faded .tile { opacity: 0.7; }
+
+.small-seg { max-width: 220px; margin: 0 auto; width: 100%; }
+.small-seg button { padding: 6px; font-size: 13px; }

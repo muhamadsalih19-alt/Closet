@@ -9,6 +9,9 @@ data stay on your phone.
 - **Digital closet:** snap or upload many photos at once. Claude names and tags each piece (category, colours,
   pattern, material, seasons, formality, style). Search, filter, favourites, a laundry mode that hides dirty
   pieces from suggestions, a wishlist, and an archive for things you've donated or sold.
+- **Front and back photos:** add a back photo to any piece (when adding it, or later on its page). The AI reads
+  both sides and notes prints like "Back: large city print", the item page flips between Front and Back, and the
+  stylist takes back designs into account.
 - **Outfit of the day:** pick where you're going in plain words (Normal day, A bit nicer, Food out, Outdoors...).
   Picks use what you wore recently, your 👍/👎 and, if you add a city, the forecast. Weather is judged by
   **how it feels to you**: you set where jacket-and-long-pants weather starts and when it's hot, and there's a

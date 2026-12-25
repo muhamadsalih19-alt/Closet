@@ -64,9 +64,9 @@ const CAT_ICON: Record<string, string> = {
   top: '👕', bottom: '👖', dress: '👗', outerwear: '🧥', shoes: '👟', bag: '👜', accessory: '🧣', activewear: '🎽', swimwear: '🩱', sleepwear: '🩳', other: '🏷️',
 };
 
-export function ItemPhoto({ item, size }: { item: Item | undefined; size?: 'sm' | 'md' | 'lg' }) {
+export function ItemPhoto({ item, size, side }: { item: Item | undefined; size?: 'sm' | 'md' | 'lg'; side?: 'front' | 'back' }) {
   const { images } = useStore();
-  const src = item ? images[item.id] : undefined;
+  const src = item ? images[side === 'back' ? item.id + ':back' : item.id] : undefined;
   return (
     <div className={'photo ' + (size ?? 'md')}>
       {src ? <img src={src} alt={item?.name ?? ''} loading="lazy" /> : <span aria-hidden>{item ? CAT_ICON[item.category] : '❔'}</span>}
